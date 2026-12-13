@@ -1,11 +1,11 @@
-import { getSettings, setSettings, notes, words } from './store.js?v=3';
-import { SECTIONS, CARDS, LEVELS, pickScenario, buildSystemPrompt } from './scenarios.js?v=3';
-import { Shop } from './shop.js?v=3';
-import { icon } from './icons.js?v=3';
-import { LiveCustomer, fetchVoices, testKey, LIVE_MODELS } from './live.js?v=3';
-import { audioCtx, unlockAudio, beep } from './audio.js?v=3';
-import { grade, lookupWords } from './grader.js?v=3';
-import { toPinyin, pinyinLine, esc } from './pinyin.js?v=3';
+import { getSettings, setSettings, notes, words } from './store.js?v=4';
+import { SECTIONS, CARDS, LEVELS, pickScenario, buildSystemPrompt } from './scenarios.js?v=4';
+import { Shop } from './shop.js?v=4';
+import { icon } from './icons.js?v=4';
+import { LiveCustomer, fetchVoices, testKey, LIVE_MODELS } from './live.js?v=4';
+import { audioCtx, unlockAudio, beep } from './audio.js?v=4';
+import { grade, lookupWords } from './grader.js?v=4';
+import { toPinyin, pinyinLine, esc } from './pinyin.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];

@@ -1,4 +1,4 @@
-import { pinyin } from '../vendor/pinyin-pro.mjs?v=3';
+import { pinyin } from '../vendor/pinyin-pro.mjs?v=4';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

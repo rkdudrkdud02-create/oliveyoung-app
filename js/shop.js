@@ -1,6 +1,6 @@
 // 매장 화면: 그림(store_bg) 위에 섹션 이름표·사람 스프라이트·말풍선을 좌표로 올림
 // 좌표는 DESIGN_SPEC 기준 390×844 CSS px → 화면 폭에 맞춰 %로 배치
-import { SECTIONS } from './scenarios.js?v=3';
+import { SECTIONS } from './scenarios.js?v=4';
 
 const W = 390;
 const H = 844;
@@ -47,11 +47,11 @@ export class Shop {
       return `<span class="sec-tag tag-c${(i % 3) + 1}" data-section="${id}" style="${pct(x, y)}">${s.ko}</span>`;
     }).join('');
     this.el.innerHTML = `
-      <img class="store-bg px" src="assets/store_bg.png?v=3" alt="" draggable="false">
+      <img class="store-bg px" src="assets/store_bg.png?v=4" alt="" draggable="false">
       <div class="sec-tags">${tags}</div>
       <div class="people">
         <div class="person me" style="${pct(...ME)}z-index:${Math.round(ME[1])}">
-          <img class="px" src="assets/sprite_me.png?v=3" alt="나">
+          <img class="px" src="assets/sprite_me.png?v=4" alt="나">
         </div>
       </div>
       <span class="soon hidden" lang="ko">곧 대화</span>
@@ -96,7 +96,7 @@ export class Shop {
     c.className = 'person customer enter';
     c.style.cssText = `${pct(x, y)}z-index:${Math.round(y)}`;
     c.setAttribute('aria-label', `${s.ko} ${look.desc}`);
-    c.innerHTML = `<img class="px" src="assets/sprite_${look.sprite}.png?v=3" alt="">`;
+    c.innerHTML = `<img class="px" src="assets/sprite_${look.sprite}.png?v=4" alt="">`;
     c.onclick = () => this.onTap(s.id, look);
     this.people.appendChild(c);
     this.customers.set(s.id, { look, el: c, since: Date.now() });

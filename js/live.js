@@ -2,7 +2,7 @@
 // 문서: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live
 //       https://ai.google.dev/gemini-api/docs/live-api/live-transcribe
 
-import { Player, Mic, bytesToB64, stopSilent } from './audio.js?v=3';
+import { Player, Mic, bytesToB64, stopSilent } from './audio.js?v=4';
 
 const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 export const LIVE_MODELS = ['gemini-4-live', 'gemini-3.8-live'];
