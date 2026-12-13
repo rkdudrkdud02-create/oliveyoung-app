@@ -238,3 +238,14 @@ ruby rt { font-size: 10px; color: var(--green-d); }
 /* 병음 ruby 간격 */
 .bubble-text ruby { margin: 0 1px; ruby-align: center; }
 .bubble-text:has(ruby) { line-height: 2.3; padding-top: 6px; }
+
+/* 학습노트: 단어 골라 단어장에 추가 (기능용 최소 스타일 — 디자인 시안 확정 전) */
+.tok { cursor: pointer; border-radius: 4px; }
+.tok.sel { background: #fff0a8; box-shadow: 0 0 0 2px #fff0a8; }
+.pick-bar {
+  position: sticky; bottom: 0; margin: auto 12px 10px; padding: 10px 12px;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 -2px 10px rgba(0,0,0,.06);
+}
+.pick-words { flex: 1; font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

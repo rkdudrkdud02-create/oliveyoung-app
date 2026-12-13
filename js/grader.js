@@ -88,3 +88,45 @@ export async function grade({ apiKey, model, turns, context }) {
   }
   throw lastErr;
 }
+
+// 학습노트에서 고른 단어의 뜻 찾기 (매장 문맥 기준)
+export async function lookupWords({ apiKey, model, items }) {
+  const list = items.map((it, i) => `${i + 1}. ${it.hanzi}  (문장: ${it.context || '-'})`).join('\n');
+  const body = {
+    systemInstruction: { parts: [{ text: `너는 한국 화장품 매장(올리브영)에서 일하는 직원에게 중국어를 가르치는 선생님이다.
+주어진 중국어 단어마다 그 문장(매장 대화) 속 뜻을 한국어로 짧게 알려 준다. 화장품·매장 전문용어면 매장에서 쓰는 한국어 용어로 쓴다(예: 积雪草 → 시카(병풀), 退税 → 택스리펀(세금 환급)).
+pinyin은 성조 부호로, 단어 그대로(hanzi)는 바꾸지 않는다.
+반드시 아래 형식의 JSON 하나만 출력한다.
+{"words":[{"hanzi":"...","pinyin":"...","meaning_ko":"..."}]}` }] },
+    contents: [{ role: 'user', parts: [{ text: list }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
+  };
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(`${API}/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify(body),
+    });
+    if (res.status === 429 || res.status >= 500) {
+      lastErr = new Error(`HTTP ${res.status}`);
+      await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+      continue;
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('');
+    try {
+      const r = extractJson(text);
+      return (Array.isArray(r.words) ? r.words : []).map((w) => ({
+        hanzi: String(w.hanzi ?? '').trim(),
+        pinyin: String(w.pinyin ?? ''),
+        meaning_ko: String(w.meaning_ko ?? ''),
+      })).filter((w) => w.hanzi);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
