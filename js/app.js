@@ -2,7 +2,7 @@ import { getSettings, setSettings, notes, words } from './store.js';
 import { SECTIONS, CARDS, LEVELS, pickScenario, buildSystemPrompt } from './scenarios.js';
 import { Shop, personSvg } from './shop.js';
 import { LiveCustomer, fetchVoices, testKey, LIVE_MODELS } from './live.js';
-import { audioCtx } from './audio.js';
+import { audioCtx, unlockAudio, beep } from './audio.js';
 import { grade } from './grader.js';
 import { rubyHtml, toPinyin, esc } from './pinyin.js';
 
@@ -126,7 +126,7 @@ async function startServe(sectionId, look) {
     showTab('settings');
     return;
   }
-  audioCtx(); // 사용자 탭 안에서 오디오 잠금 해제 (iOS)
+  unlockAudio(); // 사용자 탭 안에서 오디오 잠금 해제 (iOS 무음 스위치 우회 포함)
   shop.pause();
   const scenario = pickScenario(sectionId);
   serveState = { scenario, look, turns: [], startedAt: Date.now() };
@@ -154,6 +154,12 @@ async function startServe(sectionId, look) {
         closeTurn('customer');
         if (!live?.micOn) $('#serve-status').textContent = '내 차례예요 🎤';
         if (!live?.ending) setMic(live?.micOn ? 'on' : 'off');
+        // 음성 진단: 자막은 왔는데 소리가 안 날 때 원인 표시
+        if (live && !live.micOn) {
+          const st = audioCtx().state;
+          if (!live.player.chunks) $('#serve-status').textContent = '⚠️ 서버에서 음성 데이터가 오지 않았어요 (자막만 옴)';
+          else if (st !== 'running') $('#serve-status').textContent = `⚠️ 소리 장치가 멈춰 있어요(${st}). 화면을 한 번 탭해 주세요`;
+        }
       },
       myText: (d) => {
         addText('me', d);
@@ -194,11 +200,20 @@ $('#mic').onclick = async () => {
       $('#my-live').textContent = '말하는 중…';
     }
   } catch (e) {
-    toast(`마이크를 쓸 수 없어요: ${e.message}`, 5000);
+    console.error(e);
+    toast(e.name === 'NotAllowedError'
+      ? '🎤 마이크 권한이 막혀 있어요. 아이폰 설정 › (지금 쓰는 브라우저 앱) › 마이크를 켜고, 사이트 권한도 허용해 주세요'
+      : `마이크를 쓸 수 없어요: ${e.message}`, 7000);
   }
 };
 
 $('#serve-end').onclick = () => live && live.abort();
+// 응대 화면 아무 데나 탭하면 소리 장치 다시 깨우기
+$('#chat').addEventListener('click', () => unlockAudio());
+$('#s-beep').onclick = () => {
+  const st = beep();
+  toast(`띵동 소리가 나야 해요 (오디오 상태: ${st}). 안 나면 무음 모드·볼륨을 확인하세요`, 4000);
+};
 
 let ending = false;
 async function endServe(reason) {

@@ -4,8 +4,72 @@ let ctx;
 let workletLoaded = false;
 export function audioCtx() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
   return ctx;
+}
+
+// iOS: 무음(벨소리 끔) 스위치가 켜져 있으면 Web Audio 소리가 안 남.
+// (1) iOS 17+ audioSession API로 '재생' 세션 지정
+// (2) 구형 iOS용: 사용자 탭 안에서 무음 <audio>를 반복 재생하면 재생 세션으로 바뀜
+export function setAudioSession(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
+}
+
+let silentEl;
+function silentWavUrl() {
+  const n = 2400; // 0.1초 @24kHz, 16bit mono
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
+// 반드시 사용자 탭 핸들러 안에서 호출
+export function unlockAudio() {
+  setAudioSession('playback');
+  const c = audioCtx();
+  try {
+    if (!silentEl) {
+      silentEl = document.createElement('audio');
+      silentEl.src = silentWavUrl();
+      silentEl.loop = true;
+      silentEl.setAttribute('playsinline', '');
+      silentEl.setAttribute('x-webkit-airplay', 'deny');
+    }
+    silentEl.play().catch(() => {});
+  } catch {}
+  // 아주 짧은 무음 버퍼를 재생해 컨텍스트 잠금 해제
+  try {
+    const b = c.createBuffer(1, 1, 22050);
+    const s = c.createBufferSource();
+    s.buffer = b; s.connect(c.destination); s.start(0);
+  } catch {}
+  return c;
+}
+
+export function stopSilent() {
+  try { silentEl && silentEl.pause(); } catch {}
+}
+
+// 설정 화면 '소리 테스트': 띵동 두 음
+export function beep() {
+  const c = unlockAudio();
+  const t = c.currentTime + 0.05;
+  [[880, 0], [660, 0.25]].forEach(([f, d]) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.22);
+    o.connect(g).connect(c.destination);
+    o.start(t + d); o.stop(t + d + 0.25);
+  });
+  return c.state;
 }
 
 export function b64ToBytes(b64) {
@@ -28,14 +92,17 @@ export class Player {
     this.nextTime = 0;
     this.sources = new Set();
     this.onIdle = null;
+    this.chunks = 0; // 받은 음성 조각 수 (진단용)
   }
-  play(b64) {
+  play(b64, mimeType = '') {
     const c = audioCtx();
     const bytes = b64ToBytes(b64);
     const view = new DataView(bytes.buffer);
     const n = bytes.length >> 1;
     if (!n) return;
-    const buf = c.createBuffer(1, n, 24000);
+    this.chunks++;
+    const rate = Number((/rate=(\d+)/.exec(mimeType) || [])[1]) || 24000;
+    const buf = c.createBuffer(1, n, rate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < n; i++) data[i] = view.getInt16(i * 2, true) / 0x8000;
     const src = c.createBufferSource();
@@ -70,9 +137,17 @@ export class Mic {
   async start() {
     const c = audioCtx();
     if (!this.stream) {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
+      // '재생 전용' 세션에서는 iOS가 마이크를 막을 수 있어 자동으로 돌려놓고 요청
+      stopSilent();
+      setAudioSession('auto');
+      const want = { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia(want);
+      } catch (e) {
+        if (e.name !== 'NotAllowedError') throw e;
+        // 한 번 더 단순한 조건으로 시도
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
     }
     if (!workletLoaded) {
       await c.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url));
@@ -98,5 +173,6 @@ export class Mic {
     this.stop();
     if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    setAudioSession('playback');
   }
 }

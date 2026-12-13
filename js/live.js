@@ -2,7 +2,7 @@
 // 문서: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live
 //       https://ai.google.dev/gemini-api/docs/live-api/live-transcribe
 
-import { Player, Mic, bytesToB64 } from './audio.js';
+import { Player, Mic, bytesToB64, stopSilent } from './audio.js';
 
 const WS_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 export const LIVE_MODELS = ['gemini-4-live', 'gemini-3.8-live'];
@@ -155,7 +155,7 @@ export class LiveCustomer {
     if (sc) {
       if (sc.modelTurn?.parts) {
         for (const p of sc.modelTurn.parts) {
-          if (p.inlineData?.data) this.player.play(p.inlineData.data);
+          if (p.inlineData?.data) this.player.play(p.inlineData.data, p.inlineData.mimeType);
         }
         this.turnDone = false;
       }
@@ -200,6 +200,7 @@ export class LiveCustomer {
     if (this.closed) return;
     this.closed = true;
     this.mic.release();
+    stopSilent();
     this.micOn = false;
     try { this.ws && this.ws.close(); } catch {}
     this.on.end?.(reason);
