@@ -1,11 +1,11 @@
-import { getSettings, setSettings, notes, words } from './store.js';
-import { SECTIONS, CARDS, LEVELS, pickScenario, buildSystemPrompt } from './scenarios.js';
-import { Shop } from './shop.js';
-import { icon } from './icons.js';
-import { LiveCustomer, fetchVoices, testKey, LIVE_MODELS } from './live.js';
-import { audioCtx, unlockAudio, beep } from './audio.js';
-import { grade, lookupWords } from './grader.js';
-import { toPinyin, pinyinLine, esc } from './pinyin.js';
+import { getSettings, setSettings, notes, words } from './store.js?v=3';
+import { SECTIONS, CARDS, LEVELS, pickScenario, buildSystemPrompt } from './scenarios.js?v=3';
+import { Shop } from './shop.js?v=3';
+import { icon } from './icons.js?v=3';
+import { LiveCustomer, fetchVoices, testKey, LIVE_MODELS } from './live.js?v=3';
+import { audioCtx, unlockAudio, beep } from './audio.js?v=3';
+import { grade, lookupWords } from './grader.js?v=3';
+import { toPinyin, pinyinLine, esc } from './pinyin.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -627,7 +627,8 @@ function renderSettings() {
   if (!voices.some((v) => v.name === s.voice)) voices.unshift({ name: s.voice, label: s.voice });
   $('#s-voice').innerHTML = voices.map((v) => `<option value="${esc(v.name)}">${esc(v.label || v.name)}</option>`).join('');
   $('#s-voice').value = s.voice;
-  $('#s-model-info').textContent = `손님 AI: ${LIVE_MODELS.join(' → ')}${s.lastLive ? ` (최근 사용: ${s.lastLive.model}${s.lastLive.voice ? ' / ' + s.lastLive.voice : ''})` : ''}`;
+  const ver = document.querySelector('meta[name="app-version"]')?.content || '-';
+  $('#s-model-info').textContent = `앱 버전 ${ver} · 손님 AI: ${LIVE_MODELS.join(' → ')}${s.lastLive ? ` (최근 사용: ${s.lastLive.model}${s.lastLive.voice ? ' / ' + s.lastLive.voice : ''})` : ''}`;
 }
 
 $('#s-key-save').onclick = () => {
@@ -703,3 +704,6 @@ updateHud();
 const startTab = location.hash.replace('#', '');
 if (['notes', 'words', 'settings'].includes(startTab)) showTab(startTab);
 if (!getSettings().apiKey) setTimeout(() => toast('⚙️ 설정에서 API 키를 넣으면 손님이 말을 걸어요', 4000), 800);
+
+// 여기까지 왔으면 모든 파일이 제대로 불러와진 것 (index.html의 안전장치가 확인)
+window.__appReady = true;

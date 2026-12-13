@@ -150,7 +150,7 @@ export class Mic {
       }
     }
     if (!workletLoaded) {
-      await c.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url));
+      await c.audioWorklet.addModule(new URL('./pcm-worklet.js?v=3', import.meta.url));
       workletLoaded = true;
     }
     this.src = c.createMediaStreamSource(this.stream);
