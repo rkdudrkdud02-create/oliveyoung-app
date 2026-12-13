@@ -1,0 +1,13 @@
+{
+  "name": "올영 중국어 타이쿤",
+  "short_name": "중국어 타이쿤",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fdfaf4",
+  "theme_color": "#cdeccf",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

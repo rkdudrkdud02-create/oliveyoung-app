@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="110" fill="#cdeccf"/>
+  <circle cx="256" cy="230" r="120" fill="#ffe0c7"/>
+  <path d="M136 220 Q140 100 256 100 Q372 100 376 220 Q320 160 256 160 Q192 160 136 220 Z" fill="#3b2a20"/>
+  <circle cx="212" cy="240" r="14" fill="#3a3a3a"/>
+  <circle cx="300" cy="240" r="14" fill="#3a3a3a"/>
+  <circle cx="186" cy="280" r="18" fill="#ffb3b3"/>
+  <circle cx="326" cy="280" r="18" fill="#ffb3b3"/>
+  <path d="M226 290 Q256 316 286 290" stroke="#c0605a" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <rect x="150" y="370" width="212" height="90" rx="40" fill="#ff9eb5"/>
+  <text x="256" y="434" font-size="64" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="700">你好</text>
+</svg>

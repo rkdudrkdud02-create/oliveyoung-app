@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#cdeccf">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="중국어 타이쿤">
+  <title>올영 중국어 타이쿤</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ===== 매장 ===== -->
+    <section id="view-shop" class="view active">
+      <header class="topbar">
+        <div class="brand">🛍️ 중국어 타이쿤 <small>일산역점</small></div>
+        <div class="hud">
+          <span id="hud-count">손님 0</span>
+          <span id="hud-stars">⭐ -</span>
+        </div>
+      </header>
+      <div id="floor" class="floor"></div>
+      <div class="shop-actions">
+        <button id="btn-open" class="pill hidden">🔓 영업 시작</button>
+        <button id="btn-close" class="pill ghost">🔒 영업 종료</button>
+      </div>
+    </section>
+
+    <!-- ===== 학습노트 ===== -->
+    <section id="view-notes" class="view">
+      <header class="topbar"><div class="brand">📒 학습노트</div></header>
+      <div id="notes-list" class="list"></div>
+    </section>
+
+    <!-- ===== 단어장 ===== -->
+    <section id="view-words" class="view">
+      <header class="topbar">
+        <div class="brand">🔤 단어장</div>
+        <button id="btn-export" class="pill small">⬇︎ 내보내기</button>
+      </header>
+      <form id="word-form" class="card word-form">
+        <input id="w-hanzi" placeholder="한자 (예: 面膜)" autocomplete="off" required>
+        <input id="w-pinyin" placeholder="병음 (자동)" autocomplete="off">
+        <input id="w-meaning" placeholder="뜻 (예: 마스크팩)" autocomplete="off">
+        <button class="pill">추가</button>
+      </form>
+      <div id="words-count" class="muted pad"></div>
+      <div id="words-list" class="list"></div>
+    </section>
+
+    <!-- ===== 설정 ===== -->
+    <section id="view-settings" class="view">
+      <header class="topbar"><div class="brand">⚙️ 설정</div></header>
+      <div class="list">
+        <div class="card">
+          <h3>Google AI Studio API 키</h3>
+          <p class="muted">키는 이 폰 브라우저에만 저장되고, 브라우저가 Google에 직접 보냅니다.</p>
+          <input id="s-key" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+          <div class="row">
+            <button id="s-key-save" class="pill">저장</button>
+            <button id="s-key-test" class="pill ghost">연결 테스트</button>
+            <button id="s-key-del" class="pill ghost danger">삭제</button>
+          </div>
+          <div id="s-key-status" class="muted small-text"></div>
+        </div>
+
+        <div class="card">
+          <h3>자막</h3>
+          <label class="switch-row">병음 표시 <input id="s-pinyin" type="checkbox"></label>
+        </div>
+
+        <div class="card">
+          <h3>난이도</h3>
+          <div class="seg" id="s-level">
+            <button data-v="easy">쉬움</button>
+            <button data-v="normal">보통</button>
+            <button data-v="real">실전</button>
+          </div>
+          <p class="muted small-text" id="s-level-desc"></p>
+        </div>
+
+        <div class="card">
+          <h3>손님 목소리</h3>
+          <select id="s-voice"></select>
+          <button id="s-voice-load" class="pill ghost">목소리 목록 불러오기</button>
+          <p class="muted small-text">기본값 Fola. 모델이 이 목소리를 지원하지 않으면 자동으로 기본 목소리를 씁니다.</p>
+        </div>
+
+        <div class="card">
+          <h3>채점 모델 (Gemma 4)</h3>
+          <select id="s-grader">
+            <option value="gemma-4-26b-a4b-it">Gemma 4 26B (빠름)</option>
+            <option value="gemma-4-31b-it">Gemma 4 31B (꼼꼼함)</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <h3>데이터</h3>
+          <div class="row">
+            <button id="s-backup" class="pill ghost">전체 백업(JSON)</button>
+            <label class="pill ghost file-pill">복원<input id="s-restore" type="file" accept="application/json" hidden></label>
+          </div>
+          <button id="s-reset" class="pill ghost danger">학습노트·단어장 모두 지우기</button>
+          <p class="muted small-text" id="s-model-info"></p>
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabbar">
+      <button data-tab="shop" class="active">🏪<span>매장</span></button>
+      <button data-tab="notes">📒<span>학습노트</span></button>
+      <button data-tab="words">🔤<span>단어장</span></button>
+      <button data-tab="settings">⚙️<span>설정</span></button>
+    </nav>
+
+    <!-- ===== 응대 화면 (오버레이) ===== -->
+    <section id="view-serve" class="serve hidden">
+      <header class="serve-top">
+        <span id="serve-section" class="chip"></span>
+        <span id="serve-card" class="chip soft"></span>
+        <button id="serve-end" class="pill small ghost">응대 끝내기</button>
+      </header>
+      <div id="serve-status" class="serve-status">연결 중…</div>
+      <div id="chat" class="chat"></div>
+      <div class="serve-bottom">
+        <div id="my-live" class="my-live"></div>
+        <button id="mic" class="mic" disabled aria-label="마이크">
+          <span class="mic-icon">🎤</span>
+        </button>
+        <div class="mic-hint" id="mic-hint">손님 말이 끝나면 눌러서 대답하세요</div>
+      </div>
+    </section>
+
+    <!-- ===== 결과 ===== -->
+    <section id="view-result" class="serve result hidden">
+      <div class="result-card">
+        <div id="result-stars" class="result-stars"></div>
+        <div id="result-summary" class="result-summary"></div>
+        <div id="result-items" class="result-items"></div>
+        <div id="result-words" class="result-words"></div>
+        <button id="result-ok" class="pill big">매장으로 돌아가기</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
