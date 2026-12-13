@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#cdeccf">
+  <meta name="theme-color" content="#F4CDBF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="중국어 타이쿤">
@@ -11,72 +11,105 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <div id="app">
     <!-- ===== 매장 ===== -->
-    <section id="view-shop" class="view active">
-      <header class="topbar">
-        <div class="brand">🛍️ 중국어 타이쿤 <small>일산역점</small></div>
-        <div class="hud">
-          <span id="hud-count">손님 0</span>
-          <span id="hud-stars">⭐ -</span>
-        </div>
+    <section id="view-shop" class="view view-shop active">
+      <div id="stage" class="store-stage"></div>
+
+      <header class="topbar glass">
+        <span class="me-face px" aria-hidden="true"></span>
+        <span class="store-name">올영 일산역점</span>
+        <span id="hud-stars" class="star-pill" aria-label="오늘 평균 별점"><span class="star">★</span> -</span>
+        <button id="btn-settings" class="round-btn pink" aria-label="설정">
+          <svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>
+        </button>
       </header>
-      <div id="floor" class="floor"></div>
+      <span id="hud-count" class="sr-only"></span>
       <div class="shop-actions">
-        <button id="btn-open" class="pill hidden">🔓 영업 시작</button>
-        <button id="btn-close" class="pill ghost">🔒 영업 종료</button>
+        <button id="btn-open" class="mini-pill glass hidden">영업 시작</button>
+        <button id="btn-close" class="mini-pill glass">영업 종료</button>
       </div>
+
+      <!-- 대화 시트 -->
+      <section id="view-serve" class="sheet glass hidden" aria-live="polite">
+        <div class="sheet-row">
+          <span id="serve-card" class="tag-mint"></span>
+          <span id="serve-status" class="sheet-desc"></span>
+          <button id="serve-end" class="text-btn">끝내기</button>
+        </div>
+        <div id="serve-zh" class="sheet-zh" lang="zh-CN"></div>
+        <div id="serve-py" class="sheet-py"></div>
+        <div id="serve-hint" class="sheet-hint hidden"></div>
+        <div id="my-live" class="sheet-me"></div>
+        <div class="sheet-btns">
+          <button id="serve-replay" class="white-pill" disabled>
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>
+            다시 듣기
+          </button>
+          <button id="mic" class="mic" disabled aria-label="마이크">
+            <svg class="ic" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+          </button>
+          <button id="serve-hint-btn" class="white-pill">
+            <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 00-3.8 10.6c.8.7 1.3 1.5 1.3 2.4h5c0-.9.5-1.7 1.3-2.4A6 6 0 0012 3z"/></svg>
+            힌트
+          </button>
+        </div>
+      </section>
     </section>
 
     <!-- ===== 학습노트 ===== -->
-    <section id="view-notes" class="view">
-      <header class="topbar"><div class="brand">📒 학습노트</div></header>
+    <section id="view-notes" class="view page">
+      <header class="page-head">
+        <h1>학습노트</h1>
+        <button id="notes-filter-btn" class="round-btn pink" aria-label="상황별로 보기" aria-pressed="true">
+          <svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        </button>
+      </header>
+      <div id="notes-chips" class="chips"></div>
       <div id="notes-list" class="list"></div>
-      <div id="pick-bar" class="pick-bar hidden">
-        <span id="pick-words" class="pick-words"></span>
-        <button id="pick-clear" class="link" aria-label="선택 해제">✕</button>
-        <button id="pick-add" class="pill small">단어장에 추가하기</button>
-      </div>
     </section>
 
     <!-- ===== 단어장 ===== -->
-    <section id="view-words" class="view">
-      <header class="topbar">
-        <div class="brand">🔤 단어장</div>
-        <button id="btn-export" class="pill small">⬇︎ 내보내기</button>
+    <section id="view-words" class="view page">
+      <header class="page-head">
+        <h1>단어장</h1>
+        <button id="btn-export" class="chip-btn">내보내기</button>
       </header>
-      <form id="word-form" class="card word-form">
-        <input id="w-hanzi" placeholder="한자 (예: 面膜)" autocomplete="off" required>
-        <input id="w-pinyin" placeholder="병음 (자동)" autocomplete="off">
-        <input id="w-meaning" placeholder="뜻 (예: 마스크팩)" autocomplete="off">
-        <button class="pill">추가</button>
-      </form>
-      <div id="words-count" class="muted pad"></div>
-      <div id="words-list" class="list"></div>
+      <div class="list">
+        <form id="word-form" class="card word-form">
+          <input id="w-hanzi" lang="zh-CN" placeholder="한자 (예: 面膜)" autocomplete="off" required>
+          <input id="w-pinyin" placeholder="병음 (자동)" autocomplete="off">
+          <input id="w-meaning" placeholder="뜻 (예: 마스크팩)" autocomplete="off">
+          <button class="pink-btn">추가</button>
+        </form>
+        <div id="words-count" class="count-line"></div>
+        <div id="words-list" class="stack"></div>
+      </div>
     </section>
 
     <!-- ===== 설정 ===== -->
-    <section id="view-settings" class="view">
-      <header class="topbar"><div class="brand">⚙️ 설정</div></header>
+    <section id="view-settings" class="view page">
+      <header class="page-head"><h1>설정</h1></header>
       <div class="list">
         <div class="card">
           <h3>Google AI Studio API 키</h3>
           <p class="muted">키는 이 폰 브라우저에만 저장되고, 브라우저가 Google에 직접 보냅니다.</p>
           <input id="s-key" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
           <div class="row">
-            <button id="s-key-save" class="pill">저장</button>
-            <button id="s-key-test" class="pill ghost">연결 테스트</button>
-            <button id="s-key-del" class="pill ghost danger">삭제</button>
+            <button id="s-key-save" class="pink-btn">저장</button>
+            <button id="s-key-test" class="soft-btn">연결 테스트</button>
+            <button id="s-key-del" class="soft-btn danger">삭제</button>
           </div>
           <div id="s-key-status" class="muted small-text"></div>
         </div>
 
         <div class="card">
           <h3>소리</h3>
-          <button id="s-beep" class="pill ghost">🔊 소리 테스트</button>
+          <button id="s-beep" class="soft-btn">소리 테스트</button>
           <p class="muted small-text">아이폰은 옆면 무음 스위치(벨소리 끔)가 켜져 있으면 소리가 안 날 수 있어요. 볼륨 버튼도 올려 주세요.</p>
         </div>
 
@@ -87,10 +120,10 @@
 
         <div class="card">
           <h3>난이도</h3>
-          <div class="seg" id="s-level">
-            <button data-v="easy">쉬움</button>
-            <button data-v="normal">보통</button>
-            <button data-v="real">실전</button>
+          <div class="chips seg" id="s-level">
+            <button class="chip" data-v="easy">쉬움</button>
+            <button class="chip" data-v="normal">보통</button>
+            <button class="chip" data-v="real">실전</button>
           </div>
           <p class="muted small-text" id="s-level-desc"></p>
         </div>
@@ -98,7 +131,7 @@
         <div class="card">
           <h3>손님 목소리</h3>
           <select id="s-voice"></select>
-          <button id="s-voice-load" class="pill ghost">목소리 목록 불러오기</button>
+          <button id="s-voice-load" class="soft-btn">목소리 목록 불러오기</button>
           <p class="muted small-text">기본값 Fola. 모델이 이 목소리를 지원하지 않으면 자동으로 기본 목소리를 씁니다.</p>
         </div>
 
@@ -113,52 +146,60 @@
         <div class="card">
           <h3>데이터</h3>
           <div class="row">
-            <button id="s-backup" class="pill ghost">전체 백업(JSON)</button>
-            <label class="pill ghost file-pill">복원<input id="s-restore" type="file" accept="application/json" hidden></label>
+            <button id="s-backup" class="soft-btn">전체 백업(JSON)</button>
+            <label class="soft-btn file-pill">복원<input id="s-restore" type="file" accept="application/json" hidden></label>
           </div>
-          <button id="s-reset" class="pill ghost danger">학습노트·단어장 모두 지우기</button>
+          <button id="s-reset" class="soft-btn danger">학습노트·단어장 모두 지우기</button>
           <p class="muted small-text" id="s-model-info"></p>
         </div>
       </div>
     </section>
 
-    <nav class="tabbar">
-      <button data-tab="shop" class="active">🏪<span>매장</span></button>
-      <button data-tab="notes">📒<span>학습노트</span></button>
-      <button data-tab="words">🔤<span>단어장</span></button>
-      <button data-tab="settings">⚙️<span>설정</span></button>
+    <!-- 단어 팝업 (학습노트에서 단어를 누르면) -->
+    <div id="pick-bar" class="word-pop glass hidden">
+      <div class="pop-head">
+        <div class="pop-word">
+          <div id="pick-words" class="pop-zh" lang="zh-CN"></div>
+          <div id="pick-py" class="pop-py"></div>
+        </div>
+        <button id="pick-say" class="round-btn soft sm" aria-label="발음 듣기">
+          <svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>
+        </button>
+      </div>
+      <div id="pick-mean" class="pop-mean"></div>
+      <button id="pick-add" class="add-btn">
+        <svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>단어장에 추가하기</span>
+      </button>
+    </div>
+
+    <nav class="tabbar glass" aria-label="메뉴">
+      <button data-tab="shop" class="active" aria-label="매장">
+        <svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg>
+      </button>
+      <button data-tab="notes" aria-label="학습노트">
+        <svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5"/></svg>
+      </button>
+      <button data-tab="words" aria-label="단어장">
+        <svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 016.5 3H19v15H6.5A1.5 1.5 0 005 19.5zM5 19.5A1.5 1.5 0 006.5 21H19v-3M9 7h6"/></svg>
+      </button>
+      <button data-tab="settings" aria-label="설정">
+        <svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>
+      </button>
     </nav>
 
-    <!-- ===== 응대 화면 (오버레이) ===== -->
-    <section id="view-serve" class="serve hidden">
-      <header class="serve-top">
-        <span id="serve-section" class="chip"></span>
-        <span id="serve-card" class="chip soft"></span>
-        <button id="serve-end" class="pill small ghost">응대 끝내기</button>
-      </header>
-      <div id="serve-status" class="serve-status">연결 중…</div>
-      <div id="chat" class="chat"></div>
-      <div class="serve-bottom">
-        <div id="my-live" class="my-live"></div>
-        <button id="mic" class="mic" disabled aria-label="마이크">
-          <span class="mic-icon">🎤</span>
-        </button>
-        <div class="mic-hint" id="mic-hint">손님 말이 끝나면 눌러서 대답하세요</div>
-      </div>
-    </section>
-
-    <!-- ===== 결과 ===== -->
-    <section id="view-result" class="serve result hidden">
+    <!-- ===== 채점 결과 ===== -->
+    <section id="view-result" class="result hidden">
       <div class="result-card">
         <div id="result-stars" class="result-stars"></div>
         <div id="result-summary" class="result-summary"></div>
         <div id="result-items" class="result-items"></div>
         <div id="result-words" class="result-words"></div>
-        <button id="result-ok" class="pill big">매장으로 돌아가기</button>
+        <button id="result-ok" class="add-btn">매장으로 돌아가기</button>
       </div>
     </section>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
   </div>
   <script type="module" src="js/app.js"></script>
 </body>

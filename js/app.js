@@ -1,10 +1,11 @@
 import { getSettings, setSettings, notes, words } from './store.js';
 import { SECTIONS, CARDS, LEVELS, pickScenario, buildSystemPrompt } from './scenarios.js';
-import { Shop, personSvg } from './shop.js';
+import { Shop } from './shop.js';
+import { icon } from './icons.js';
 import { LiveCustomer, fetchVoices, testKey, LIVE_MODELS } from './live.js';
 import { audioCtx, unlockAudio, beep } from './audio.js';
 import { grade, lookupWords } from './grader.js';
-import { rubyHtml, toPinyin, esc } from './pinyin.js';
+import { toPinyin, pinyinLine, esc } from './pinyin.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -20,6 +21,9 @@ function toast(msg, ms = 2600) {
 }
 
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+// 별 5개 (켜진 별 --star, 꺼진 별 --star-off)
+const starsHtml = (n) => `<span class="stars" role="img" aria-label="별 ${n}개">${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= n ? 'on' : 'off'}">★</span>`).join('')}</span>`;
+const hasZh = (t) => /[\u3400-\u9fff]/.test(t || '');
 
 function speak(text) {
   if (!('speechSynthesis' in window) || !text) return;
@@ -48,6 +52,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // ---------------- 탭 ----------------
 function showTab(name) {
+  clearPicks();
   $$('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
   if (name === 'notes') renderNotes();
@@ -59,12 +64,14 @@ $$('.tabbar button').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 // ---------------- 매장 ----------------
 const day = { count: 0, stars: 0 };
 function updateHud() {
-  $('#hud-count').textContent = `손님 ${day.count}`;
-  $('#hud-stars').textContent = day.count ? `⭐ ${(day.stars / day.count).toFixed(1)}` : '⭐ -';
+  $('#hud-count').textContent = `오늘 손님 ${day.count}명`;
+  $('#hud-stars').innerHTML = `<span class="star">★</span> ${day.count ? (day.stars / day.count).toFixed(1) : '-'}`;
+  $('#hud-stars').setAttribute('aria-label', `오늘 손님 ${day.count}명, 평균 별점 ${day.count ? (day.stars / day.count).toFixed(1) : '없음'}`);
 }
 
-const shop = new Shop($('#floor'), (sectionId, look) => startServe(sectionId, look));
+const shop = new Shop($('#stage'), (sectionId, look) => { if (!serveState) startServe(sectionId, look); });
 shop.start();
+$('#btn-settings').onclick = () => showTab('settings');
 
 $('#btn-close').onclick = () => {
   shop.stop();
@@ -85,16 +92,25 @@ $('#btn-open').onclick = () => {
 let live = null;
 let serveState = null; // {scenario, look, turns, startedAt}
 
+// 대화 시트: 손님의 마지막 말(중국어·병음) + 내 마지막 말, 매장 말풍선
 function chatRender() {
   const s = getSettings();
-  const chat = $('#chat');
-  chat.innerHTML = serveState.turns
-    .filter((t) => t.text.trim())
-    .map((t) => t.role === 'customer'
-      ? `<div class="msg customer"><div class="avatar">${personSvg({ ...serveState.look, size: 30 })}</div><div class="bubble-text zh">${rubyHtml(t.text, s.pinyin)}</div></div>`
-      : `<div class="msg me"><div class="bubble-text">${esc(t.text)}</div></div>`)
-    .join('');
-  chat.scrollTop = chat.scrollHeight;
+  const turns = serveState.turns.filter((t) => t.text.trim());
+  const lastC = [...turns].reverse().find((t) => t.role === 'customer');
+  const lastMe = [...turns].reverse().find((t) => t.role === 'me');
+  const zh = lastC ? lastC.text.trim() : '';
+  $('#serve-zh').textContent = zh;
+  $('#serve-py').textContent = zh ? pinyinLine(zh) : '';
+  $('#serve-py').classList.toggle('hidden', !(s.pinyin || serveState.hint) || !zh);
+  $('#serve-replay').disabled = !zh;
+  $('#my-live').textContent = lastMe ? `나 · ${lastMe.text.trim()}` : '';
+  $('#my-live').lang = lastMe && hasZh(lastMe.text) ? 'zh-CN' : 'ko';
+  shop.speak(serveState.scenario.section.id, zh);
+}
+
+function setStatus(t) {
+  if (!serveState) return;
+  $('#serve-status').textContent = t ? `${serveState.look.desc} · ${t}` : serveState.look.desc;
 }
 
 function addText(role, delta) {
@@ -114,9 +130,9 @@ function setMic(state) {
   const mic = $('#mic');
   mic.classList.toggle('on', state === 'on');
   mic.disabled = state === 'disabled';
-  $('#mic-hint').textContent =
+  mic.setAttribute('aria-label',
     state === 'on' ? '말이 끝나면 다시 눌러서 보내기' :
-    state === 'disabled' ? '잠시만요…' : '눌러서 중국어로 대답하기';
+    state === 'disabled' ? '잠시만요' : '눌러서 중국어로 대답하기');
 }
 
 async function startServe(sectionId, look) {
@@ -129,12 +145,11 @@ async function startServe(sectionId, look) {
   unlockAudio(); // 사용자 탭 안에서 오디오 잠금 해제 (iOS 무음 스위치 우회 포함)
   shop.pause();
   const scenario = pickScenario(sectionId);
-  serveState = { scenario, look, turns: [], startedAt: Date.now() };
-  $('#serve-section').textContent = `${scenario.section.icon} ${scenario.section.zh}`;
+  serveState = { scenario, look, turns: [], startedAt: Date.now(), hint: false };
   $('#serve-card').textContent = scenario.card.ko;
-  $('#serve-status').textContent = '연결 중…';
-  $('#my-live').textContent = '';
-  $('#chat').innerHTML = `<div class="arrive">${personSvg({ ...look, size: 70 })}</div>`;
+  setStatus('연결 중…');
+  $('#serve-hint').classList.add('hidden');
+  chatRender();
   setMic('disabled');
   $('#view-serve').classList.remove('hidden');
 
@@ -144,26 +159,25 @@ async function startServe(sectionId, look) {
     preferred: s.lastLive || null,
     systemPrompt: buildSystemPrompt(scenario, s.level),
     on: {
-      status: (t) => ($('#serve-status').textContent = t),
+      status: (t) => setStatus(t),
       customerText: (d) => {
         closeTurn('me');
         addText('customer', d);
-        $('#serve-status').textContent = '손님이 말하는 중…';
+        setStatus('손님이 말하는 중…');
       },
       customerTurnEnd: () => {
         closeTurn('customer');
-        if (!live?.micOn) $('#serve-status').textContent = '내 차례예요 🎤';
+        if (!live?.micOn) setStatus('내 차례예요 🎤');
         if (!live?.ending) setMic(live?.micOn ? 'on' : 'off');
         // 음성 진단: 자막은 왔는데 소리가 안 날 때 원인 표시
         if (live && !live.micOn) {
           const st = audioCtx().state;
-          if (!live.player.chunks) $('#serve-status').textContent = '⚠️ 서버에서 음성 데이터가 오지 않았어요 (자막만 옴)';
-          else if (st !== 'running') $('#serve-status').textContent = `⚠️ 소리 장치가 멈춰 있어요(${st}). 화면을 한 번 탭해 주세요`;
+          if (!live.player.chunks) setStatus('⚠️ 서버에서 음성 데이터가 오지 않았어요 (자막만 옴)');
+          else if (st !== 'running') setStatus(`⚠️ 소리 장치가 멈춰 있어요(${st}). 화면을 한 번 탭해 주세요`);
         }
       },
       myText: (d) => {
         addText('me', d);
-        $('#my-live').textContent = '';
       },
       notice: (t) => toast(t, 4000),
       end: (reason) => endServe(reason),
@@ -173,13 +187,14 @@ async function startServe(sectionId, look) {
   try {
     const used = await live.connect();
     setSettings({ lastLive: used });
-    $('#serve-status').textContent = `손님 등장! (${used.model}${used.voice ? '' : ', 기본 목소리'})`;
+    setStatus(`손님 등장! (${used.model}${used.voice ? '' : ', 기본 목소리'})`);
     live.start();
     setMic('off');
   } catch (e) {
     console.error(e);
     $('#view-serve').classList.add('hidden');
     live = null;
+    serveState = null;
     shop.resume();
     toast(`연결 실패: ${e.message.replace(/\.+$/, "")}. 설정에서 키와 연결 테스트를 확인해 주세요.`, 6000);
   }
@@ -191,13 +206,12 @@ $('#mic').onclick = async () => {
     if (live.micOn) {
       live.micStop();
       setMic('off');
-      $('#serve-status').textContent = '손님이 생각하는 중…';
+      setStatus('손님이 생각하는 중…');
     } else {
       closeTurn('customer');
       await live.micStart();
       setMic('on');
-      $('#serve-status').textContent = '듣는 중… 🎙️';
-      $('#my-live').textContent = '말하는 중…';
+      setStatus('듣는 중…');
     }
   } catch (e) {
     console.error(e);
@@ -209,7 +223,24 @@ $('#mic').onclick = async () => {
 
 $('#serve-end').onclick = () => live && live.abort();
 // 응대 화면 아무 데나 탭하면 소리 장치 다시 깨우기
-$('#chat').addEventListener('click', () => unlockAudio());
+$('#view-serve').addEventListener('click', () => unlockAudio());
+// 다시 듣기: 마지막 손님 말 음성을 다시 재생 (음성이 없으면 기기 음성으로 읽기)
+$('#serve-replay').onclick = () => {
+  if (!live || live.micOn) return;
+  if (!live.replay()) speak($('#serve-zh').textContent);
+};
+// 힌트: 병음 보이기 + 상황 힌트(찾는 상품 등)
+$('#serve-hint-btn').onclick = () => {
+  if (!serveState) return;
+  serveState.hint = !serveState.hint;
+  const { card, item } = serveState.scenario;
+  const h = $('#serve-hint');
+  h.innerHTML = card.id === 'pay'
+    ? `${esc(card.ko)} 상황 · 택스리펀, 결제 수단, 봉투를 물어볼 수 있어요`
+    : `${esc(card.ko)} 상황 · 관련 상품 <span lang="zh-CN">${esc(item)}</span> (${esc(toPinyin(item))})`;
+  h.classList.toggle('hidden', !serveState.hint);
+  chatRender();
+};
 $('#s-beep').onclick = () => {
   const st = beep();
   toast(`띵동 소리가 나야 해요 (오디오 상태: ${st}). 안 나면 무음 모드·볼륨을 확인하세요`, 4000);
@@ -283,27 +314,35 @@ function showResultError(msg) {
   $('#result-ok').classList.remove('hidden');
 }
 
-// key가 있으면(학습노트) 고친 문장을 단어별로 탭할 수 있게 만들고, 발음은 '고친 문장 🔊' 라벨로 재생
-function itemHtml(it, key) {
-  const fixed = key
-    ? `<div class="fixed"><span class="lbl speakable" data-say="${esc(it.corrected)}">고친 문장 🔊</span><span class="zh">${tokHtml(it.corrected, key)}</span></div>`
-    : `<div class="fixed speakable" data-say="${esc(it.corrected)}"><span class="lbl">고친 문장 🔊</span><span class="zh">${esc(it.corrected)}</span></div>`;
+// 고친 문장 블록. key가 있으면(학습노트) 고친 문장을 단어별로 탭할 수 있음
+const norm = (t) => String(t || '').replace(/[\s，,。.！!？?、~～…]/g, '');
+function itemHtml(it, key, customer) {
+  const same = norm(it.mine) === norm(it.corrected);
+  const zhFixed = key ? tokHtml(it.corrected, key, 'word') : esc(it.corrected);
   return `<div class="item">
-    <div class="mine"><span class="lbl">내 말</span>${esc(it.mine)}</div>
-    ${fixed}
-    <div class="py">${esc(it.pinyin)}</div>
-    <div class="ko">${esc(it.meaning_ko)}</div>
-    <div class="why">💡 ${esc(it.reason_ko)}</div>
+    ${customer ? `<div class="nlabel">손님</div>
+    <div class="nrow"><p class="ncust" lang="zh-CN">${key ? tokHtml(customer, key.replace('-c', '-q'), 'plain') : esc(customer)}</p>
+      <button class="round-btn soft sm speakable" data-say="${esc(customer)}" aria-label="손님 말 듣기">${icon('speaker', 20)}</button></div>` : ''}
+    <div class="nlabel">내 대답</div>
+    <p class="nmine ${same ? '' : 'wrong'}" ${hasZh(it.mine) ? 'lang="zh-CN"' : ''}>${esc(it.mine)}</p>
+    <div class="fixbox">
+      <div class="fixbox-title"><span>고친 문장${key ? ' · 단어를 눌러 보세요' : ''}</span>
+        <button class="round-btn soft xs speakable" data-say="${esc(it.corrected)}" aria-label="고친 문장 듣기">${icon('speaker', 16)}</button></div>
+      <div class="fix-zh" lang="zh-CN">${zhFixed}</div>
+      <div class="fix-py">${esc(it.pinyin)}</div>
+      <div class="fix-ko">${esc(it.meaning_ko)}</div>
+    </div>
+    <p class="nwhy">${esc(it.reason_ko)}</p>
   </div>`;
 }
 
 function showResult(note, added) {
-  $('#result-stars').innerHTML = `<span class="stars pop">${starStr(note.stars)}</span>`;
+  $('#result-stars').innerHTML = `<span class="pop">${starsHtml(note.stars)}</span>`;
   $('#result-summary').textContent = note.summary_ko;
   $('#result-items').innerHTML = note.items.map((it) => itemHtml(it)).join('');
   $('#result-words').innerHTML = note.new_words.length
-    ? `<div class="lbl">새 단어 ${added ? `(${added}개 단어장에 추가)` : ''}</div>` +
-      note.new_words.map((w) => `<span class="wchip speakable" data-say="${esc(w.hanzi)}">${esc(w.hanzi)} <small>${esc(w.pinyin)} · ${esc(w.meaning_ko)}</small></span>`).join('')
+    ? `<div class="nlabel">새 단어 ${added ? `(${added}개 단어장에 추가)` : ''}</div>` +
+      note.new_words.map((w) => `<button class="wchip speakable" data-say="${esc(w.hanzi)}"><span lang="zh-CN">${esc(w.hanzi)}</span> <small>${esc(w.pinyin)} · ${esc(w.meaning_ko)}</small></button>`).join('')
     : '';
   $('#result-ok').classList.remove('hidden');
 }
@@ -320,21 +359,22 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------------- 학습노트 ----------------
-// 문장을 단어 조각으로 나눠 탭할 수 있는 HTML로 (중국어가 들어 있는 조각만 탭 가능)
+// 문장을 단어 조각으로 나눠 탭할 수 있는 HTML로 (중국어가 들어 있는 조각만 탭 가능, 문장부호는 버튼 아님)
 const HAN = /[㐀-鿿]/;
 const zhSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh-CN', { granularity: 'word' }) : null;
 function splitWords(text) {
   if (zhSeg) return [...zhSeg.segment(text)].map((x) => x.segment);
   return text.match(/[㐀-鿿]|[^㐀-鿿]+/g) || []; // 구형 브라우저: 한 글자씩
 }
-function tokHtml(text, key) {
+function tokHtml(text, key, kind = 'word') {
   return splitWords(String(text ?? ''))
-    .map((w, i) => (HAN.test(w) ? `<span class="tok" data-k="${key}" data-i="${i}">${esc(w)}</span>` : esc(w)))
+    .map((w, i) => (HAN.test(w) ? `<span class="tok tok-${kind}" role="button" tabindex="0" data-k="${key}" data-i="${i}">${esc(w)}</span>` : esc(w)))
     .join('');
 }
 
 // 선택 상태: 문장 key → 선택한 조각 번호들. 같은 문장에서 붙어 있는 조각은 한 단어로 합침
 const picked = new Map();
+const knownMeanings = new Map(); // 채점 때 나온 새 단어 뜻 (팝업에 미리 보여 주기용)
 function pickedTerms() {
   const terms = [];
   for (const [key, idxs] of picked) {
@@ -356,23 +396,77 @@ function pickedTerms() {
   }
   return terms.filter((t) => t.hanzi);
 }
-function updatePickBar() {
+let popSeq = 0;
+async function updatePickBar() {
   const terms = pickedTerms();
-  $('#pick-bar').classList.toggle('hidden', !terms.length);
+  const pop = $('#pick-bar');
+  pop.classList.toggle('hidden', !terms.length);
+  document.body.classList.toggle('pop-open', !!terms.length);
+  if (!terms.length) return;
+  const seq = ++popSeq;
   $('#pick-words').textContent = terms.map((t) => t.hanzi).join(' · ');
+  $('#pick-words').classList.toggle('multi', terms.length > 1);
+  $('#pick-py').textContent = terms.map((t) => pinyinLine(t.hanzi)).join(' · ');
+  const saved = await Promise.all(terms.map((t) => words.get(t.hanzi)));
+  if (seq !== popSeq) return;
+  const means = terms.map((t, i) => saved[i]?.meaning || knownMeanings.get(t.hanzi) || '');
+  const mean = $('#pick-mean');
+  mean.textContent = means.some(Boolean) ? means.map((m) => m || '…').join(' · ') : '추가하면 뜻을 찾아 드려요';
+  mean.classList.toggle('placeholder', !means.some(Boolean));
+  const allSaved = saved.every(Boolean);
+  const btn = $('#pick-add');
+  btn.disabled = allSaved;
+  btn.querySelector('span').textContent = allSaved ? '단어장에 있어요' : '단어장에 추가하기';
+  btn.querySelector('svg').style.display = allSaved ? 'none' : '';
 }
 function clearPicks() {
   picked.clear();
   document.querySelectorAll('#notes-list .tok.sel').forEach((t) => t.classList.remove('sel'));
   updatePickBar();
 }
+$('#pick-say').onclick = () => speak(pickedTerms().map((t) => t.hanzi).join('，'));
+// 팝업 바깥을 누르면 닫기
+document.addEventListener('click', (e) => {
+  if (!picked.size) return;
+  if (e.target.closest('.tok') || e.target.closest('#pick-bar')) return;
+  clearPicks();
+});
+
+// 상황 칩 (전체 + 상황 카드)
+let noteFilter = 'all';
+function renderChips() {
+  const chips = [{ id: 'all', ko: '전체' }, ...CARDS];
+  $('#notes-chips').innerHTML = chips.map((c) => `<button class="chip ${noteFilter === c.id ? 'active' : ''}" data-f="${c.id}">${esc(c.ko)}</button>`).join('');
+}
+$('#notes-chips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip');
+  if (!c) return;
+  noteFilter = c.dataset.f;
+  renderNotes();
+});
+$('#notes-filter-btn').onclick = () => {
+  const hide = !$('#notes-chips').classList.toggle('hidden');
+  $('#notes-filter-btn').setAttribute('aria-pressed', String(hide));
+};
+
+// 고친 문장(item) 앞에 손님이 한 말 찾기
+function customerBefore(n, item, idx) {
+  const me = n.turns.map((t, i) => [t, i]).filter(([t]) => t.role === 'me');
+  let hit = me.find(([t]) => norm(t.text) === norm(item.mine)) || me[idx];
+  if (!hit) return '';
+  for (let i = hit[1] - 1; i >= 0; i--) if (n.turns[i].role === 'customer') return n.turns[i].text;
+  return '';
+}
 
 async function renderNotes() {
   clearPicks();
-  const list = await notes.all();
+  renderChips();
+  const all = await notes.all();
+  all.forEach((n) => (n.new_words || []).forEach((w) => w.hanzi && w.meaning_ko && knownMeanings.set(w.hanzi, w.meaning_ko)));
+  const list = noteFilter === 'all' ? all : all.filter((n) => n.card === noteFilter);
   const el = $('#notes-list');
   if (!list.length) {
-    el.innerHTML = '<div class="empty">아직 기록이 없어요.<br>매장에서 손님을 응대해 보세요!</div>';
+    el.innerHTML = `<div class="empty">${all.length ? '이 상황의 기록이 아직 없어요.' : '아직 기록이 없어요.<br>매장에서 손님을 응대해 보세요!'}</div>`;
     return;
   }
   el.innerHTML = list.map((n) => {
@@ -381,18 +475,16 @@ async function renderNotes() {
     const d = new Date(n.date);
     const when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     const body = n.graded
-      ? `<p class="summary">${esc(n.summary_ko)}</p>${n.items.map((it, i) => itemHtml(it, `${n.id}-c${i}`)).join('')}`
-      : `<p class="summary">채점 전 (${esc(n.error || '')})</p><button class="pill small regrade" data-id="${n.id}">다시 채점</button>`;
-    const convo = n.turns.map((t, i) => `<div class="line ${t.role}"><b>${t.role === 'me' ? '나' : '손님'}</b> ${tokHtml(t.text, `${n.id}-t${i}`)}</div>`).join('');
-    return `<details class="card note">
-      <summary>
-        <span>${sec.icon || ''} ${esc(sec.zh || '')} · ${esc(card.ko || '')}</span>
-        <span class="note-meta">${n.graded ? `<span class="stars">${starStr(n.stars)}</span>` : '⏳'} <small>${when}</small></span>
-      </summary>
+      ? `${n.summary_ko ? `<p class="nsum">${esc(n.summary_ko)}</p>` : ''}${n.items.map((it, i) => itemHtml(it, `${n.id}-c${i}`, customerBefore(n, it, i))).join('')}`
+      : `<p class="nsum">채점 전 (${esc(n.error || '')})</p><button class="pink-btn regrade" data-id="${n.id}">다시 채점</button>`;
+    const convo = n.turns.map((t, i) => `<div class="line ${t.role}"><b>${t.role === 'me' ? '나' : '손님'}</b> <span ${hasZh(t.text) ? 'lang="zh-CN"' : ''}>${tokHtml(t.text, `${n.id}-t${i}`, 'plain')}</span></div>`).join('');
+    return `<article class="card ncard">
+      <div class="ncard-top"><span class="tag-mint">${esc(card.ko || '')}</span>${n.graded ? starsHtml(n.stars) : '<span class="nmeta">채점 전</span>'}</div>
+      <div class="nmeta">${esc(sec.ko || '')} · ${when}</div>
       ${body}
       <details class="convo"><summary>대화 전체 보기</summary>${convo}</details>
-      <button class="link danger del-note" data-id="${n.id}">이 기록 삭제</button>
-    </details>`;
+      <button class="text-btn danger del-note" data-id="${n.id}">이 기록 삭제</button>
+    </article>`;
   }).join('');
 }
 
@@ -439,8 +531,10 @@ $('#notes-list').addEventListener('click', async (e) => {
     renderNotes();
   }
 });
+$('#notes-list').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.tok')) { e.preventDefault(); e.target.click(); }
+});
 
-$('#pick-clear').onclick = clearPicks;
 $('#pick-add').onclick = async () => {
   const terms = pickedTerms();
   if (!terms.length) return;
@@ -448,18 +542,19 @@ $('#pick-add').onclick = async () => {
   let dup = 0;
   for (const t of terms) {
     if (fresh.some((f) => f.hanzi === t.hanzi) || (await words.get(t.hanzi))) { dup++; continue; }
-    const w = { hanzi: t.hanzi, pinyin: toPinyin(t.hanzi), meaning: '', source: 'note', added: Date.now() + fresh.length };
+    const w = { hanzi: t.hanzi, pinyin: toPinyin(t.hanzi), meaning: knownMeanings.get(t.hanzi) || '', source: 'note', added: Date.now() + fresh.length };
     await words.put(w);
     fresh.push({ ...w, context: t.context });
   }
   clearPicks();
   if (!fresh.length) return toast('이미 단어장에 있는 단어예요');
   const s = getSettings();
-  toast(`단어장에 ${fresh.length}개 추가했어요${dup ? ` (이미 있음 ${dup}개)` : ''}${s.apiKey ? ' · 뜻 찾는 중…' : ''}`, 3000);
-  if (!s.apiKey) return;
+  const need = fresh.filter((f) => !f.meaning);
+  toast(`단어장에 ${fresh.length}개 추가했어요${dup ? ` (이미 있음 ${dup}개)` : ''}${s.apiKey && need.length ? ' · 뜻 찾는 중…' : ''}`, 3000);
+  if (!s.apiKey || !need.length) return;
   // 뜻은 Gemma에게 매장 문맥으로 물어서 채움 (실패하면 뜻 없이 둠)
   try {
-    const found = await lookupWords({ apiKey: s.apiKey, model: s.grader, items: fresh });
+    const found = await lookupWords({ apiKey: s.apiKey, model: s.grader, items: need });
     let n = 0;
     for (const f of found) {
       const w = await words.get(f.hanzi);
@@ -479,12 +574,13 @@ async function renderWords() {
   $('#words-count').textContent = `단어 ${list.length}개 · 탭하면 발음`;
   $('#words-list').innerHTML = list.length
     ? list.map((w) => `<div class="card word">
-        <div class="speakable" data-say="${esc(w.hanzi)}">
-          <div class="hz">${esc(w.hanzi)} <span class="spk">🔊</span></div>
+        <div class="word-main speakable" data-say="${esc(w.hanzi)}">
+          <div class="hz" lang="zh-CN">${esc(w.hanzi)}</div>
           <div class="py">${esc(w.pinyin)}</div>
           <div class="ko">${esc(w.meaning)}</div>
         </div>
-        <button class="link danger del-word" data-h="${esc(w.hanzi)}" aria-label="삭제">✕</button>
+        <button class="round-btn soft sm speakable" data-say="${esc(w.hanzi)}" aria-label="발음 듣기">${icon('speaker', 20)}</button>
+        <button class="text-btn danger del-word" data-h="${esc(w.hanzi)}" aria-label="삭제">✕</button>
       </div>`).join('')
     : '<div class="empty">대화에서 나온 새 단어가 자동으로 모여요.<br>위에서 직접 추가할 수도 있어요.</div>';
 }

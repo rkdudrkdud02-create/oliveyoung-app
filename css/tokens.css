@@ -1,0 +1,65 @@
+/* 올영 중국어 타이쿤 · 디자인 토큰 (시안 4 파스텔 3/4뷰 + MiSans) */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+@import url("https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSans-Regular.min.css");
+@import url("https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSans-Medium.min.css");
+@import url("https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSans-Semibold.min.css");
+@import url("https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSans-Bold.min.css");
+
+:root {
+  /* 글자색 */
+  --ink: #2E2733;          /* 기본 글자, 아이콘 */
+  --ink-sub: #6E6474;      /* 보조 글자, 병음 */
+  --ink-body: #4A4250;     /* 설명 문단 */
+  --icon-off: #7A707F;     /* 꺼진 탭 아이콘 */
+
+  /* 브랜드·포인트 */
+  --pink: #F7B8C8;         /* 주 버튼, 켜진 탭, 선택된 단어 */
+  --pink-soft: #FDECEF;    /* 작은 원형 버튼 배경 */
+  --pink-shadow: rgba(184, 50, 92, 0.28); /* 마이크 버튼 그림자 */
+  --mint: #A8E6D8;         /* 상황 태그 */
+  --mint-soft: #F2FBF8;    /* 고친 문장 상자 */
+  --mint-label: #2F7A68;   /* 고친 문장 상자 제목 */
+  --lime: #B4E27E;         /* 매장 간판·계산대 (그림 안) */
+  --error: #B23A3A;        /* 틀린 내 대답 */
+  --star: #F5B323;
+  --star-off: #D5D9D2;
+
+  /* 섹션 이름표 3색 (돌아가며) */
+  --tag-1: #E3F7D0;
+  --tag-2: #FDE3EA;
+  --tag-3: #DDF5EF;
+
+  /* 배경 */
+  --bg-store: #F4CDBF;     /* 매장 화면 바깥(광장 타일) */
+  --bg-note: #FFF4F1;      /* 학습노트·단어장·설정 화면 */
+  --surface: #FFFFFF;
+  --glass: rgba(255, 255, 255, 0.86);
+  --word-line: #D9C9D4;    /* 단어 밑 점선 */
+
+  /* 그림자 */
+  --shadow-bar: 0 6px 20px rgba(120, 80, 100, 0.16);
+  --shadow-sheet: 0 10px 28px rgba(120, 80, 100, 0.20);
+  --shadow-card: 0 6px 20px rgba(120, 80, 100, 0.10);
+  --shadow-pop: 0 10px 30px rgba(120, 80, 100, 0.24);
+  --shadow-tag: 0 2px 6px rgba(120, 80, 100, 0.18);
+
+  /* 모서리 */
+  --r-pill: 999px;
+  --r-card: 28px;
+  --r-box: 18px;
+
+  /* 글꼴 */
+  --font: 'Pretendard Variable', 'Pretendard', 'MiSans', 'PingFang SC', 'Noto Sans SC', 'Apple SD Gothic Neo', sans-serif;
+  --font-zh: 'MiSans', 'PingFang SC', 'Noto Sans SC', sans-serif;
+}
+
+* { box-sizing: border-box; letter-spacing: -0.03em; }      /* 피그마 자간 -3% */
+body { margin: 0; font-family: var(--font); color: var(--ink); }
+button { font-family: inherit; letter-spacing: inherit; }
+
+/* 중국어는 MiSans + 자간 0. 중국어가 들어가는 요소에 lang="zh-CN" 을 붙이세요. */
+:lang(zh) { font-family: var(--font-zh); letter-spacing: 0; }
+
+.glass { background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.px { image-rendering: pixelated; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

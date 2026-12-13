@@ -52,6 +52,16 @@ export class LiveCustomer {
     this.attempt = null;
     this.player.onIdle = () => this.maybeFinish();
     this.turnDone = true;
+    this.lastAudio = []; // 마지막 손님 말 음성 (다시 듣기용)
+    this.newTurn = true;
+  }
+
+  // 마지막 손님 말 다시 재생 (서버 호출 없음)
+  replay() {
+    if (!this.lastAudio.length) return false;
+    this.player.stop();
+    for (const [d, m] of this.lastAudio) this.player.play(d, m);
+    return true;
   }
 
   async connect() {
@@ -155,7 +165,11 @@ export class LiveCustomer {
     if (sc) {
       if (sc.modelTurn?.parts) {
         for (const p of sc.modelTurn.parts) {
-          if (p.inlineData?.data) this.player.play(p.inlineData.data, p.inlineData.mimeType);
+          if (p.inlineData?.data) {
+            if (this.newTurn) { this.lastAudio = []; this.newTurn = false; }
+            this.lastAudio.push([p.inlineData.data, p.inlineData.mimeType]);
+            this.player.play(p.inlineData.data, p.inlineData.mimeType);
+          }
         }
         this.turnDone = false;
       }
@@ -167,6 +181,7 @@ export class LiveCustomer {
       if (sc.interrupted) this.player.stop();
       if (sc.turnComplete) {
         this.turnDone = true;
+        this.newTurn = true;
         this.on.customerTurnEnd?.();
         this.maybeFinish();
       }
